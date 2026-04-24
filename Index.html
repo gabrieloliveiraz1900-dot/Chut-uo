@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Terminal</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=VT323&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  :root {
+    --green: #00ff41;
+    --green-dim: #00ff4177;
+    --green-faint: #00ff4122;
+    --bg: #080808;
+    --bg2: #0d0d0d;
+  }
+
+  html, body {
+    height: 100%;
+    width: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--green);
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.07) 2px,
+      rgba(0,0,0,0.07) 4px
+    );
+    pointer-events: none;
+    z-index: 999;
+  }
+
+  @keyframes flicker {
+    0%,100%{opacity:1} 93%{opacity:.88} 94%{opacity:1} 97%{opacity:.92} 98%{opacity:1}
+  }
+  body { animation: flicker 9s infinite; }
+
+  /* ── STATUS BAR ── */
+  .statusbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 14px 4px;
+    font-size: 11px;
+    color: var(--green-dim);
+    background: #050505;
+    border-bottom: 1px solid var(--green-faint);
+    flex-shrink: 0;
+  }
+  .statusbar .title {
+    font-family: 'VT323', monospace;
+    font-size: 17px;
+    color: var(--green);
+    text-shadow: 0 0 8px var(--green);
+    letter-spacing: 2px;
+  }
+  .statusbar .right { display: flex; gap: 8px; align-items: center; }
+  .dot-status { width: 6px; height: 6px; border-radius: 50%; background: var(--green); box-shadow: 0 0 6px var(--green); animation: blink 2s infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+
+  /* ── TERMINAL OUTPUT ── */
+  #terminal {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 10px 12px;
+    font-size: 12px;
+    line-height: 1.5;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .wrapper {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  .line { white-space: pre-wrap; word-break: break-all; padding: 1px 0; }
+  .line.dim    { color: var(--green-dim); }
+  .line.bright { color: var(--green); text-shadow: 0 0 5px var(--green); }
+  .line.warn   { color: #ffcc00; text-shadow: 0 0 5px #ffcc0055; }
+  .line.err    { color: #ff4444; text-shadow: 0 0 5px #ff444455; }
+  .line.info   { color: #00ccff; text-shadow: 0 0 5px #00ccff44; }
+  .line.sys    { color: #cc88ff; text-shadow: 0 0 5px #cc88ff44; }
+  .line.success{ color: #00ff99; text-shadow: 0 0 7px #00ff9955; }
+
+  @keyframes glitch {
+    0%,100%{transform:translate(0)} 25%{transform:translate(-2px,1px)} 75%{transform:translate(2px,-1px)}
+  }
+  .glitch { animation: glitch 0.12s infinite; }
+
+  /* ── INPUT AREA ── */
+  .input-area {
+    background: var(--bg2);
+    border-top: 1px solid var(--green-faint);
+    padding: 10px 12px;
+    flex-shrink: 0;
+  }
+  .input-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: #111;
+    border: 1px solid var(--green-faint);
+    border-radius: 6px;
+    padding: 8px 10px;
+  }
+  .prompt {
+    color: var(--green);
+    font-size: 12px;
+    white-space: nowrap;
+    text-shadow: 0 0 5px var(--green);
+  }
+  #userinput {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--green);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    caret-color: var(--green);
+    min-width: 0;
+  }
+  #userinput::placeholder { color: var(--green-faint); font-size: 12px; }
+
+  /* Quick buttons */
+  .quick-btns {
+    display: flex;
+    gap: 6px;
+    margin-top: 8px;
+    flex-wrap: wrap;
+  }
+  .qbtn {
+    background: #111;
+    border: 1px solid var(--green-faint);
+    color: var(--green);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    padding: 5px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background 0.15s, box-shadow 0.15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .qbtn:active {
+    background: #00ff4118;
+    box-shadow: 0 0 8px var(--green);
+  }
+
+  /* cursor blink */
+  .cursor-char {
+    display: inline-block;
+    width: 7px;
+    height: 13px;
+    background: var(--green);
+    animation: blink 1s step-end infinite;
+    vertical-align: middle;
+    margin-left: 1px;
+    box-shadow: 0 0 5px var(--green);
+  }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <div class="statusbar">
+    <span class="title">TERMINAL</span>
+    <div class="right">
+      <span>root@localhost</span>
+      <div class="dot-status"></div>
+    </div>
+  </div>
+
+  <div id="terminal"></div>
+
+  <div class="input-area">
+    <div class="input-row">
+      <span class="prompt">~$</span>
+      <input id="userinput" type="text" placeholder="comando..." autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
+      <span class="cursor-char"></span>
+    </div>
+    <div class="quick-btns">
+      <button class="qbtn" onclick="runCmd('logs')">logs</button>
+      <button class="qbtn" onclick="runCmd('scan')">scan</button>
+      <button class="qbtn" onclick="runCmd('whoami')">whoami</button>
+      <button class="qbtn" onclick="runCmd('ifconfig')">ifconfig</button>
+      <button class="qbtn" onclick="runCmd('clear')">clear</button>
+      <button class="qbtn" onclick="stopHack()">CTRL+C</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const term = document.getElementById('terminal');
+const input = document.getElementById('userinput');
+let hacking = false;
+let stopFlag = false;
+
+function print(text, cls = '', delay = 0) {
+  return new Promise(res => {
+    setTimeout(() => {
+      const d = document.createElement('div');
+      d.className = 'line ' + cls;
+      d.textContent = text;
+      term.appendChild(d);
+      term.scrollTop = term.scrollHeight;
+      res();
+    }, delay);
+  });
+}
+
+function printPrompt(cmd) {
+  const d = document.createElement('div');
+  d.className = 'line bright';
+  d.textContent = '~$ ' + cmd;
+  term.appendChild(d);
+  term.scrollTop = term.scrollHeight;
+}
+
+async function boot() {
+  await print('');
+  await print('██╗  ██╗ █████╗  ██████╗██╗  ██╗███████╗██████╗', 'bright', 100);
+  await print('██║  ██║██╔══██╗██╔════╝██║ ██╔╝██╔════╝██╔══██╗', 'bright', 180);
+  await print('███████║███████║██║     █████╔╝ █████╗  ██████╔╝', 'bright', 260);
+  await print('██╔══██║██╔══██║██║     ██╔═██╗ ██╔══╝  ██╔══██╗', 'bright', 340);
+  await print('██║  ██║██║  ██║╚██████╗██║  ██╗███████╗██║  ██║', 'bright', 420);
+  await print('');
+  await print('Sistema carregado.             [OK]', 'dim', 600);
+  await print('Rede iniciada.                 [OK]', 'dim', 800);
+  await print('VPN ativa — IP mascarado.      [OK]', 'sys', 1000);
+  await print('');
+  await print('Escreve "logs" ou usa os botões.', 'info', 1200);
+  await print('');
+}
+
+const logLines = [
+  ['[SYS]   Analisando pacotes de rede...', 'dim'],
+  ['[NET]   192.168.1.1 → 10.0.0.254  TCP:443  ESTABLISHED', 'dim'],
+  ['[NET]   172.16.0.5  → 192.168.1.1 TCP:80   SYN_SENT', 'dim'],
+  ['[WARN]  Acesso suspeito detetado em porta 22', 'warn'],
+  ['[AUTH]  root login from 185.220.101.32 — BLOCKED', 'err'],
+  ['[TRACE] Rastreando: 185.220.101.32...', 'sys'],
+  ['[TRACE] Hop 1: 185.220.101.32 → 10.100.0.1', 'sys'],
+  ['[TRACE] Hop 2: 10.100.0.1 → 94.23.45.67 Frankfurt,DE', 'sys'],
+  ['[TRACE] Hop 3: TOR EXIT NODE — anonimizado', 'warn'],
+  ['[CRYPTO] Chave AES-256: 8f3a9b2c1d4e5f6a7b8c9d0e', 'sys'],
+  ['[SCAN]  Port scan 10.0.0.0/24 iniciado...', 'info'],
+  ['[SCAN]  10.0.0.1  — porta 80 aberta (HTTP)', 'info'],
+  ['[SCAN]  10.0.0.5  — porta 443 aberta (HTTPS)', 'info'],
+  ['[SCAN]  10.0.0.12 — porta 22 aberta (SSH)', 'warn'],
+  ['[SCAN]  10.0.0.33 — porta 3306 aberta (MySQL)', 'err'],
+  ['[VULN]  CVE-2024-1234 detetada em 10.0.0.33', 'err'],
+  ['[VULN]  Buffer overflow em FTP — explorável', 'err'],
+  ['[EXPLOIT] Injetando payload...', 'err'],
+  ['[EXPLOIT] Shell reverso estabelecido!', 'success'],
+  ['[ACCESS] Acesso root obtido em 10.0.0.33', 'success'],
+  ['[DB]    Conectando MySQL 10.0.0.33:3306...', 'info'],
+  ['[DB]    SHOW DATABASES — 14 bases encontradas', 'info'],
+  ['[DB]    Extraindo tabela users (48.392 registos)...', 'warn'],
+  ['[LOG]   /var/log/auth.log — limpando...', 'sys'],
+  ['[LOG]   Histórico apagado.', 'sys'],
+  ['[NET]   Tunel SSH via proxy chain ativo', 'dim'],
+  ['[NET]   Bytes recv: 1.847 KB  sent: 432 KB', 'dim'],
+  ['[MEM]   RAM: 4.2GB/16GB   CPU: 23%', 'dim'],
+  ['[PROC]  PID 3842 sshd — running', 'dim'],
+  ['[PROC]  PID 4401 python3 exploit.py — running', 'warn'],
+  ['[FIREWALL] Backdoor instalada porta 31337', 'err'],
+  ['[TOR]   Circuito renovado — novo IP: 45.xxx.xxx', 'sys'],
+  ['[DONE]  Ficheiros exfiltrados com sucesso.', 'success'],
+  ['[SYS]   Apagando traces... OK', 'dim'],
+  ['[STATUS] Missão concluída.', 'success'],
+];
+
+function shuffle(arr) {
+  const a = [...arr, ...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+async function runLogs() {
+  if (hacking) return;
+  hacking = true;
+  stopFlag = false;
+  input.disabled = true;
+
+  await print('');
+  await print('[ CAPTURA DE LOGS INICIADA — 30s ]', 'success');
+  await print('Pressiona CTRL+C para parar.', 'dim');
+  await print('');
+
+  const pool = shuffle(logLines);
+  const start = Date.now();
+  let idx = 0;
+
+  function next() {
+    if (stopFlag || Date.now() - start >= 30000) {
+      finish();
+      return;
+    }
+    const [text, cls] = pool[idx % pool.length];
+    idx++;
+    const d = document.createElement('div');
+    d.className = 'line ' + cls;
+    d.textContent = text;
+    if (Math.random() < 0.04) d.classList.add('glitch');
+    term.appendChild(d);
+    term.scrollTop = term.scrollHeight;
+    setTimeout(next, Math.floor(Math.random() * 260) + 40);
+  }
+  next();
+}
+
+async function finish() {
+  await print('');
+  if (stopFlag) {
+    await print('^C  Captura interrompida.', 'warn');
+  } else {
+    await print('[ CAPTURA TERMINADA — 30s ]', 'success');
+    await print('Pacotes analisados: ' + (Math.floor(Math.random()*50000)+10000), 'dim');
+  }
+  await print('');
+  input.disabled = false;
+  hacking = false;
+  stopFlag = false;
+}
+
+function stopHack() {
+  if (hacking) stopFlag = true;
+}
+
+const commands = {
+  help: async () => {
+    await print('');
+    await print('logs / scan / whoami / ifconfig / clear / exit', 'info');
+    await print('');
+  },
+  logs: runLogs,
+  scan: async () => {
+    await print('');
+    await print('Scan rede 192.168.1.0/24 ...', 'info');
+    for (let i = 1; i <= 10; i++) {
+      const ip = `192.168.1.${Math.floor(Math.random()*253)+1}`;
+      const ports = ['80','443','22','8080','3306'].sort(()=>Math.random()-0.5).slice(0,Math.floor(Math.random()*3)+1);
+      await print(`${ip.padEnd(15)} → ${ports.join(', ')}`, Math.random()>0.6?'warn':'dim', i*130);
+    }
+    await print('Scan completo.', 'success', 1400);
+    await print('');
+  },
+  whoami: async () => { await print('root', 'success'); },
+  ifconfig: async () => {
+    await print('');
+    await print('eth0  inet 192.168.1.' + (Math.floor(Math.random()*200)+10), 'dim');
+    await print('      netmask 255.255.255.0', 'dim');
+    await print('lo    inet 127.0.0.1', 'dim');
+    await print('VPN0  TUN — 10.8.0.2 — IP mascarado', 'sys');
+    await print('');
+  },
+  clear: async () => { term.innerHTML = ''; },
+  exit: async () => {
+    await print('A encerrar sessão...', 'warn');
+    await print('Ligação terminada.', 'err');
+    input.disabled = true;
+  },
+};
+
+async function runCmd(cmd) {
+  if (hacking && cmd !== 'clear') return;
+  printPrompt(cmd);
+  if (commands[cmd]) await commands[cmd]();
+  else {
+    await print(`bash: ${cmd}: não encontrado`, 'err');
+    await print('');
+  }
+}
+
+input.addEventListener('keydown', async (e) => {
+  if (e.key === 'Enter') {
+    const cmd = input.value.trim().toLowerCase();
+    input.value = '';
+    if (!cmd) return;
+    await runCmd(cmd);
+  }
+});
+
+input.focus();
+boot();
+</script>
+</body>
+</html>
